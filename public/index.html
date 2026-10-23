@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>БУНКЕР</title>
+<style>
+:root{--a:#7CFF4F}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,sans-serif;color:#e8ffe0;background:#06100a;overflow-x:hidden}
+body[data-ph=event],body[data-ph=out]{--a:#ff4d3d}
+body[data-ph=discuss]{--a:#ffb020}
+body[data-ph=vote]{--a:#4db8ff}
+body[data-ph=reveal]{--a:#c77dff}
+#bg{position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 20% 15%,color-mix(in srgb,var(--a) 28%,transparent),transparent 50%),radial-gradient(circle at 85% 90%,color-mix(in srgb,var(--a) 20%,transparent),transparent 55%),repeating-linear-gradient(0deg,#0000 0 3px,#0004 3px 4px);animation:pulse 5s infinite alternate;transition:.6s}
+@keyframes pulse{to{filter:hue-rotate(25deg) brightness(1.5)}}
+main{max-width:720px;margin:auto;padding:18px;animation:in .6s}
+@keyframes in{from{opacity:0;transform:translateY(20px) scale(.97)}}
+h1,h2{text-transform:uppercase;letter-spacing:3px;color:var(--a);text-shadow:0 0 18px var(--a);text-align:center}
+.box{border:2px solid var(--a);border-radius:14px;padding:14px;margin:12px 0;background:#000a;box-shadow:0 0 22px color-mix(in srgb,var(--a) 35%,transparent)}
+button{font:inherit;font-weight:800;padding:14px 22px;border:0;border-radius:12px;background:var(--a);color:#000;cursor:pointer;margin:6px;box-shadow:0 0 18px var(--a);transition:.2s}
+button:hover{transform:scale(1.06)}
+input{width:100%;padding:14px;border-radius:10px;border:2px solid var(--a);background:#000;color:#fff;font:inherit}
+.c{text-align:center}.big{font-size:60px;font-weight:900;color:var(--a);text-align:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ch{font-size:22px;padding:18px;border:2px solid var(--a);border-radius:14px;cursor:pointer;background:#000a;text-align:center;transition:.25s}
+.ch:hover{transform:translateY(-6px) rotateX(12deg);box-shadow:0 10px 25px var(--a)}.ch.x{opacity:.25;pointer-events:none}
+.ch span{font-size:56px}
+.scene{perspective:700px;width:150px;height:150px;margin:40px auto}
+.cube{width:150px;height:150px;position:relative;transform-style:preserve-3d;animation:spin 9s linear infinite}
+.cube i{position:absolute;inset:0;display:grid;place-items:center;font-size:70px;font-style:normal;border:3px solid var(--a);background:#0b2a10cc;box-shadow:inset 0 0 30px var(--a)}
+.cube i:nth-child(1){transform:translateZ(75px)}.cube i:nth-child(2){transform:rotateY(90deg) translateZ(75px)}.cube i:nth-child(3){transform:rotateY(180deg) translateZ(75px)}.cube i:nth-child(4){transform:rotateY(-90deg) translateZ(75px)}
+@keyframes spin{from{transform:rotateX(-20deg) rotateY(0)}to{transform:rotateX(-20deg) rotateY(360deg)}}
+.card{animation:flip 1s}@keyframes flip{from{transform:perspective(700px) rotateY(90deg);opacity:0}}
+.row{padding:6px 0;border-bottom:1px dashed #fff3}.row b{color:var(--a)}
+.dead{opacity:.35;filter:grayscale(1)}
+.sp{width:70px;height:70px;border:8px solid #fff3;border-top-color:var(--a);border-radius:50%;margin:30px auto;animation:r 1s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
+.shake{animation:sh .5s infinite}@keyframes sh{50%{transform:translateX(6px) rotate(2deg)}}
+#ph{position:fixed;inset:0;z-index:-1;background:center/cover;opacity:.32;transition:opacity .8s}
+.ph{width:100%;border-radius:10px;margin-bottom:8px;max-height:170px;object-fit:cover}
+#toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#e22;padding:10px 18px;border-radius:10px;display:none;z-index:9}
+</style></head><body><div id="bg"></div><div id="ph"></div><main id="app"></main><div id="toast"></div>
+<script>
+const CH=[['Сережа','🧔'],['Марина','👩‍🦰'],['Андрей','🧑‍💻'],['Даша','👱‍♀️']];
+const F={age:'Возраст',gender:'Пол',profession:'Профессия',bio:'Биография',hobby:'Хобби',health:'Здоровье',baggage:'Багаж',secret:'Тайна'};
+const BK={area:'Площадь',time:'Автономность',food:'Припасы',plus:'Плюсы',minus:'Минусы'};
+const $=s=>document.querySelector(s),esc=t=>String(t??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const PH={lobby:'bunker',loading:'radiation',cards:'bunker',reveal:'gasmask',event:'explosion',discuss:'campfire',vote:'ruins',out:'skull',final:'sunrise'};
+const img=k=>`<img class=ph src="https://loremflickr.com/700/300/${k}?lock=7" onerror="this.remove()">`;
+let ws,S,pid=sessionStorage.pid,room=new URLSearchParams(location.search).get('room'),scr='land',pick,sec=false;
+const send=o=>ws&&ws.readyState==1&&ws.send(JSON.stringify(o));
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3500)}
+function conn(cb){ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/ws?room='+room);
+ ws.onopen=()=>{if(pid)send({t:'join',pid});cb&&cb()};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t=='state'){S=m.s;if(S.me){pid=S.me;sessionStorage.pid=pid}draw()}else toast(m.m)};
+ ws.onclose=()=>setTimeout(()=>conn(),1500)}
+const chars=t=>`<h2>Выбери персонажа</h2><div class=grid>${CH.map((c,i)=>`<div class="ch ${t&&t.includes(i)?'x':''}" onclick="pk(${i})"><span>${c[1]}</span><br>${c[0]}</div>`).join('')}</div>`;
+function pk(i){if(room)send({t:'join',char:i});else{pick=i;scr='key';draw()}}
+function mk(){const k=$('#k').value.trim();if(!k)return toast('Нужен ключ Grok');room=Math.random().toString(36).slice(2,8);history.replaceState(0,'','?room='+room);pid=null;conn(()=>send({t:'join',char:pick,key:k}))}
+function nx(){send({t:'next',secret:sec});sec=false}
+const rows=(c,ks)=>ks.map(k=>`<div class=row><b>${F[k]}:</b> ${esc(c[k])}</div>`).join('');
+const pass=s=>`<div class=box>${img('apocalypse')}<h2>☄️ ${esc(s.catastrophe.title)}</h2><p>${esc(s.catastrophe.desc)}</p></div><div class=box>${img('bunker')}<h2>🚪 Паспорт бункера</h2>${Object.keys(BK).map(k=>`<div class=row><b>${BK[k]}:</b> ${esc(s.bunker[k])}</div>`).join('')}</div>`;
+const board=s=>`<div class=box>${s.players.map(p=>`<div class="${p.alive?'':'dead'}"><b>${CH[p.char][1]} ${CH[p.char][0]}${p.alive?'':' ☠️'}</b>${rows(p.card||{},p.rev)}</div>`).join('<hr>')}</div>`;
+const tm=s=>`<div class=big data-dl="${Date.now()+s.left}"></div>`;
+function draw(){const s=S,me=s&&s.me;document.body.dataset.ph=me?s.phase:'lobby';let h='';$('#ph').style.backgroundImage=`url(https://loremflickr.com/1280/800/${PH[document.body.dataset.ph]||'bunker'}?lock=3)`;
+ if(!me){
+  if(!room&&scr=='land')h=`<h1>☢️ БУНКЕР ☢️</h1><div class=scene><div class=cube><i>☢️</i><i>🚪</i><i>💀</i><i>🍺</i></div></div><div class=c><button onclick="scr='pick';draw()">Создать комнату</button></div>`;
+  else if(!room&&scr=='pick')h=chars();
+  else if(!room)h=`<h2>Ключ Grok AI</h2><div class=box><p>Вставь API-ключ xAI (console.x.ai). Он хранится только в памяти комнаты и никому не показывается.</p><input id=k type=password placeholder="xai-..."><div class=c><button onclick="mk()">Создать комнату</button></div></div>`;
+  else if(!s)h=`<div class=sp></div>`;
+  else h=s.phase!='lobby'?`<h2>Игра уже идёт</h2>`:chars(s.players.map(p=>p.char));
+ }else{
+  const mp=s.players.find(p=>p.id==me),ph=s.phase;
+  if(ph=='lobby')h=`<h1>Комната</h1><div class=box><p>Отправь друзьям ссылку:</p><input readonly value="${location.origin}/?room=${room}" onclick="this.select()"></div><div class=box>${s.players.map(p=>`<div class=row>${CH[p.char][1]} ${CH[p.char][0]} — ${p.ready?'✅ готов':'⏳ ждём'}</div>`).join('')}</div><div class=c><button onclick="send({t:'ready'})">${mp.ready?'Не готов':'Готов!'}</button><p>Нужно минимум 3 игрока. Старт — когда все нажмут «Готов».</p></div>`;
+  else if(ph=='loading')h=`<div class=c><div class=sp></div><h2>${esc(s.msg)}</h2></div>`;
+  else if(ph=='cards')h=`<h1>Изучай карточку</h1>${tm(s)}${pass(s)}<div class="box card"><h2>${CH[mp.char][1]} Твоя карточка</h2>${rows(mp.card,Object.keys(F))}</div>`;
+  else if(ph=='reveal'){const cur=s.order[s.idx],cp=s.players.find(p=>p.id==cur);
+   h=cur==me?`<h1>Твой ход!</h1><p class=c>Прочитай вслух:</p><div class="box card">${rows(mp.card,s.f.filter(k=>k!='secret'||sec))}</div><div class=c>${s.f.includes('secret')?`<button onclick="sec=!sec;draw()">${sec?'Скрыть':'Раскрыть'} тайну 🤫</button>`:''}<button onclick="nx()">Следующий ▶</button></div>`
+   :`<div class=c><div class="big shake">${CH[cp.char][1]}</div><h2>Говорит ${CH[cp.char][0]}</h2></div>`+board(s)}
+  else if(ph=='event')h=`<h1>⚡ Событие</h1>${tm(s)}<div class="box card"><h2>${esc(s.event.title)}</h2><p>${esc(s.event.desc)}</p><p class=c>${s.event.inside?'🏚 внутри бункера':'🌋 снаружи'}</p></div>`;
+  else if(ph=='discuss')h=`<h1>🗣 Обсуждение</h1>${tm(s)}${board(s)}`;
+  else if(ph=='vote'){const al=s.players.filter(p=>p.alive);
+   h=`<h1>🗳 Голосование</h1>`+(mp.alive&&!s.voted.includes(me)?`<div class=c>${al.map(p=>`<button onclick="send({t:'vote',target:'${p.id}'})">${CH[p.char][1]} ${CH[p.char][0]}</button>`).join('')}</div>`:`<h2>Голосов: ${s.voted.length}/${al.length}</h2>`)+board(s)}
+  else if(ph=='out'){const o=s.players.find(p=>p.id==s.out);h=`<h1>Выбывает</h1><div class="big shake">${CH[o.char][1]}</div><h2>${CH[o.char][0]} ☠️</h2>`+board(s)}
+  else if(ph=='final')h=`<h1>🏁 Итог</h1><div class=big>${esc(s.final.percent)}%</div><div class="box card"><h2>Прогноз</h2><p>${esc(s.final.forecast)}</p></div><div class=box><h2>Анализ игры</h2><p>${esc(s.final.analysis)}</p></div>`+s.players.filter(p=>p.alive).map(p=>`<div class=box><h2>${CH[p.char][1]} ${CH[p.char][0]}</h2>${rows(p.card,Object.keys(F))}</div>`).join('')+`<p class=c>Чтобы сыграть снова — зайди на сайт заново.</p>`;
+  if(!mp.alive&&ph!='final')h=`<p class=c>👻 Ты выбыл и наблюдаешь</p>`+h;
+ }
+ $('#app').innerHTML=h}
+setInterval(()=>document.querySelectorAll('[data-dl]').forEach(e=>{const t=Math.max(0,Math.round((e.dataset.dl-Date.now())/1000));e.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}),250);
+room?conn():draw();
+</script></body></html>
